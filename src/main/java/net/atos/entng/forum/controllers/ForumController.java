@@ -52,13 +52,6 @@ public class ForumController extends BaseController {
 	private final MessageHelper messageHelper;
 	private EventStore eventStore;
 	private enum ForumEvent { ACCESS }
-	/** IHM par défaut : "react" (nouvelle) ou "angular" (ancienne), pilotée par la conf `frontend-ui`
-	 *  (bloc du module dans ent-core.yaml, alimentée par FRONTEND_UI_DEFAULT).
-	 *  Défaut "react" : la migration React a atteint la parité (partage, éditeur riche, renommage).
-	 *  NB : launcher-next conserve la clé `frontend-ui` (bloc `config:` stocké verbatim) ; le fallback
-	 *  Java "react" ne s'applique que si la conf est absente. Repli Angular via `?ui=angular`. */
-	private String frontendUi = "react";
-
 	public ForumController(final String collection, final CategoryService categoryService, final SubjectService subjectService, final MessageService messageService) {
 
 		this.categoryHelper = new CategoryHelper(collection, categoryService);
@@ -72,7 +65,6 @@ public class ForumController extends BaseController {
 		this.categoryHelper.init(vertx, config, rm, securedActions);
 		this.subjectHelper.init(vertx, config, rm, securedActions);
 		this.messageHelper.init(vertx, config, rm, securedActions);
-		this.frontendUi = "angular".equals(config.getString("frontend-ui", "react")) ? "angular" : "react";
 		eventStore = EventStoreFactory.getFactory().getEventStore(Forum.class.getSimpleName());
 	}
 
@@ -80,60 +72,9 @@ public class ForumController extends BaseController {
 	@Get("")
 	@SecuredAction("forum.view")
 	public void view(HttpServerRequest request) {
-		withPreferredUi(request, frontendUi, ui -> viewWith(request, ui));
-	}
-
-	/** Clé de préférence usager (« Paramètres du compte → Interfaces en cours de renouvellement ») portant le choix d'IHM. */
-	private static final String UI_PREFERENCE = "forumUi";
-
-	/**
-	 * IHM à servir, par ordre de priorité : la dérogation d'URL {@code ?ui=react|angular} (non mémorisée), la préférence
-	 * de l'usager (clé {@code forumUi}), puis celle de la plateforme. La préférence est lue à sa source, le nœud
-	 * {@code UserAppConf} du graphe ; aucune panne de cette lecture n'empêche le module de s'afficher.
-	 */
-	private void withPreferredUi(final HttpServerRequest request, final String platformUi, final io.vertx.core.Handler<String> handler) {
-		final String forced = request.getParam("ui");
-		if ("react".equals(forced) || "angular".equals(forced)) {
-			handler.handle(forced);
-			return;
-		}
-		org.entcore.common.user.UserUtils.getUserInfos(eb, request, user -> {
-			if (user == null) {
-				handler.handle(platformUi);
-				return;
-			}
-			final String query = "MATCH (:User {id:$userId})-[:PREFERS]->(uac:UserAppConf) RETURN uac." + UI_PREFERENCE + " AS preference";
-			try {
-				org.entcore.common.neo4j.Neo4j.getInstance().execute(query, new JsonObject().put("userId", user.getUserId()),
-						message -> handler.handle(readUi(message.body(), platformUi)));
-			} catch (Exception e) {
-				// Graphe non initialisé pour ce module (`neo4j: false`) : la plateforme tranche, jamais d'erreur 500.
-				handler.handle(platformUi);
-			}
-		});
-	}
-
-	/** Extrait le choix d'IHM du résultat Neo4j — la préférence y est rangée en CHAÎNE JSON, ex. {"ui":"react"}. */
-	static String readUi(JsonObject body, String platformUi) {
-		try {
-			final io.vertx.core.json.JsonArray rows = body.getJsonArray("result", new io.vertx.core.json.JsonArray());
-			if (rows.isEmpty()) return platformUi;
-			final String raw = rows.getJsonObject(0).getString("preference");
-			if (raw == null || raw.trim().isEmpty()) return platformUi;
-			final String ui = new JsonObject(raw).getString("ui");
-			return ("react".equals(ui) || "angular".equals(ui)) ? ui : platformUi;
-		} catch (Exception e) {
-			// Préférence illisible ou graphe en échec : jamais d'erreur pour un choix d'habillage.
-			return platformUi;
-		}
-	}
-
-	private void viewWith(final HttpServerRequest request, final String ui) {
-		// Choix de l'IHM (CCTP 51C — migration React) : défaut React (parité atteinte),
-		// override par requête `?ui=react|angular`.
-		// forum-react.html = IHM React (défaut) ; forum.html = ancienne IHM AngularJS (repli).
-		final String view = "react".equals(ui) ? "forum-react.html" : "forum.html";
-		renderView(request, new JsonObject(), view, null);
+		// Le module ne sert plus que l'interface React : plus de bascule vers l'ancienne interface
+		// AngularJS (ni `?ui=`, ni préférence `forumUi`, ni conf `frontend-ui`).
+		renderView(request, new JsonObject(), "forum-react.html", null);
 
 		// Create event "access to application Forum" and store it, for module "statistics"
 		eventStore.createAndStoreEvent(ForumEvent.ACCESS.name(), request);
@@ -143,7 +84,8 @@ public class ForumController extends BaseController {
 	@ApiDoc("Print category by id")
 	@SecuredAction(value = "", type = ActionType.AUTHENTICATED)
 	public void print(HttpServerRequest request) {
-		renderView(request, new JsonObject().put("printCategoryId", request.params().get("forum")), "print.html", null);
+		// Même page React que le module : son routeur à fragment sert `#/print/:catId[/subject/:subId]`.
+		renderView(request, new JsonObject(), "forum-react.html", null);
 	}
 
 	@Get("/categories")

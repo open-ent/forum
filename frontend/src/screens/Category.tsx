@@ -161,6 +161,13 @@ export function Category() {
         )}
         {!creating && !editingCat && (
           <div className="d-flex gap-8">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => window.open(`/forum/print/forum#/print/${catId}`, '_blank')}
+            >
+              {t('print', { defaultValue: 'Imprimer' })}
+            </button>
             {canManage && (
               <button type="button" className="btn btn-secondary" onClick={() => setSharing(true)}>
                 {t('forum.category.share', { defaultValue: 'Partager' })}

@@ -2,6 +2,7 @@ import { RouteObject, createHashRouter } from 'react-router-dom';
 
 import { Categories } from './screens/Categories';
 import { Category } from './screens/Category';
+import { Print } from './screens/Print';
 import { Root } from './screens/Root';
 import { Subject } from './screens/Subject';
 
@@ -15,6 +16,9 @@ export const routes: RouteObject[] = [
       { path: 'view/:catId/subject/:subId', element: <Subject /> },
     ],
   },
+  // Impression, hors du bandeau ENT : adresse historique `/forum/print/forum#/print/…` (servie par le même bundle).
+  { path: 'print/:catId', element: <Print /> },
+  { path: 'print/:catId/subject/:subId', element: <Print /> },
 ];
 
 // Routeur à fragment : l'app est servie sous `/forum` (route serveur unique `@Get("")`), le routage se fait dans

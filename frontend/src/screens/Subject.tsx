@@ -77,9 +77,16 @@ export function Subject() {
 
   return (
     <div>
-      <p>
+      <div className="d-flex justify-content-between align-items-center mb-16">
         <Link to={`/view/${catId}`}>← {t('forum.back.to.subjects')}</Link>
-      </p>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => window.open(`/forum/print/forum#/print/${catId}/subject/${subId}`, '_blank')}
+        >
+          {t('print', { defaultValue: 'Imprimer' })}
+        </button>
+      </div>
       {(categoryQuery.data || subject) && (
         <h1 className="mb-16">
           {locked ? '🔒 ' : ''}
